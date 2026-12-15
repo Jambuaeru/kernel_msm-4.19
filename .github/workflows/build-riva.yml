@@ -44,6 +44,49 @@ jobs:
       - name: Setup KernelSU-Next
         run: |
           curl -LSs "https://raw.githubusercontent.com/KernelSU-Next/KernelSU-Next/next/kernel/setup.sh" | bash -s v3.4.0-legacy
+          python3 - << 'EOF'
+          def patch(path, anchor, code, header=""):
+              with open(path, "r") as f:
+                  s = f.read()
+              if code.strip() in s:
+                  return
+              if header and header.strip() not in s:
+                  s = header + "\n" + s
+              assert anchor in s, f"Anchor not found in {path}"
+              s = s.replace(anchor, anchor + "\n" + code, 1)
+              with open(path, "w") as f:
+                  f.write(s)
+
+          patch("fs/exec.c",
+                "if (IS_ERR(filename))\n\t\treturn PTR_ERR(filename);",
+                "#ifdef CONFIG_KSU\n\tif (unlikely(ksu_execveat_hook))\n\t\tksu_handle_execveat(&fd, &filename, &argv, &envp, &flags);\n\telse\n\t\tksu_handle_execveat_sucompat(&fd, &filename, &argv, &envp, &flags);\n#endif",
+                "#ifdef CONFIG_KSU\nextern bool ksu_execveat_hook __read_mostly;\nextern int ksu_handle_execveat(int *fd, struct filename **filename_ptr, void *argv, void *envp, int *flags);\nextern int ksu_handle_execveat_sucompat(int *fd, struct filename **filename_ptr, void *argv, void *envp, int *flags);\n#endif")
+
+          patch("fs/open.c",
+                "if (mode & ~S_IRWXO)",
+                "#ifdef CONFIG_KSU\n\tksu_handle_faccessat(&dfd, &filename, &mode, NULL);\n#endif",
+                "#ifdef CONFIG_KSU\nextern int ksu_handle_faccessat(int *dfd, const char __user **filename_user, int *mode, int *flags);\n#endif")
+
+          patch("fs/read_write.c",
+                "if (!(file->f_mode & FMODE_READ))",
+                "#ifdef CONFIG_KSU\n\tif (unlikely(ksu_vfs_read_hook))\n\t\tksu_handle_vfs_read(&file, &buf, &count, &pos);\n#endif",
+                "#ifdef CONFIG_KSU\nextern bool ksu_vfs_read_hook __read_mostly;\nextern int ksu_handle_vfs_read(struct file **file_ptr, char __user **buf_ptr, size_t *count_ptr, loff_t **pos);\n#endif")
+
+          patch("fs/stat.c",
+                "if ((flags & ~(AT_SYMLINK_NOFOLLOW | AT_NO_AUTOMOUNT |",
+                "#ifdef CONFIG_KSU\n\tksu_handle_stat(&dfd, &filename, &flags);\n#endif",
+                "#ifdef CONFIG_KSU\nextern int ksu_handle_stat(int *dfd, const char __user **filename_user, int *flags);\n#endif")
+
+          patch("drivers/input/input.c",
+                "if (is_event_supported(type, dev->evbit, EV_MAX)) {",
+                "#ifdef CONFIG_KSU\n\tif (unlikely(ksu_input_hook))\n\t\tksu_handle_input_handle_event(&type, &code, &value);\n#endif",
+                "#ifdef CONFIG_KSU\nextern bool ksu_input_hook __read_mostly;\nextern int ksu_handle_input_handle_event(unsigned int *type, unsigned int *code, int *value);\n#endif")
+
+          patch("fs/devpts/inode.c",
+                "if (dentry->d_sb->s_magic != DEVPTS_SUPER_MAGIC)",
+                "#ifdef CONFIG_KSU\n\tksu_handle_devpts(dentry->d_inode);\n#endif",
+                "#ifdef CONFIG_KSU\nextern int ksu_handle_devpts(struct inode*);\n#endif")
+          EOF
 
       - name: Configure Riva
         run: |
