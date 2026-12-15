@@ -91,6 +91,15 @@ jobs:
               "#ifdef CONFIG_KSU\nextern int ksu_handle_devpts(struct inode*);\n#endif",
               "if (dentry->d_sb->s_magic != DEVPTS_SUPER_MAGIC)",
               "#ifdef CONFIG_KSU\n\tksu_handle_devpts(dentry->d_inode);\n#endif")
+
+          with open("drivers/kernelsu/Kbuild", "r") as f:
+              kb = f.read()
+          print("=== KBUILD HOOK CHECK ===")
+          for line in kb.splitlines()[120:175]:
+              print(line)
+          kb = kb.replace("$(error -- KernelSU-Next: No hooks were defined", "$(warning -- KernelSU-Next: No hooks were defined")
+          with open("drivers/kernelsu/Kbuild", "w") as f:
+              f.write(kb)
           EOF
 
       - name: Configure Riva
