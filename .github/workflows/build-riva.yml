@@ -47,9 +47,16 @@ jobs:
 
       - name: Configure Riva
         run: |
+          for f in $(grep -rh '^[[:space:]]*source[[:space:]]' --include='Kconfig*' | sed -E 's/^[[:space:]]*source[[:space:]]+"?([^"]+)"?/\1/'); do
+            if [ ! -f "$f" ]; then
+              mkdir -p "$(dirname "$f")"
+              touch "$f"
+            fi
+          done
           make O=out vendor/msm8937-perf_defconfig
           scripts/kconfig/merge_config.sh -m -O out out/.config \
             arch/arm64/configs/vendor/feature/lineageos.config \
+            arch/arm64/configs/vendor/feature/no-wlan-driver.config \
             arch/arm64/configs/vendor/feature/wireguard.config \
             arch/arm64/configs/vendor/xiaomi/msm8937/common.config \
             arch/arm64/configs/vendor/xiaomi/msm8937/mi8937.config \
