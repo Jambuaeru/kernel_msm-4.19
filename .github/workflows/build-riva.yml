@@ -35,10 +35,7 @@ jobs:
       - name: Download Clang r416183b
         run: |
           mkdir -p toolchain/clang-r416183b
-          curl -fL --retry 5 --retry-all-errors --retry-delay 3 \
-            'https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/refs/heads/master/clang-r416183b.tar.gz' \
-            --output /tmp/clang-r416183b.tar.gz
-          tar -xzf /tmp/clang-r416183b.tar.gz -C toolchain/clang-r416183b
+          git clone --depth=1 https://gitlab.com/crdroidandroid/android_prebuilts_clang_host_linux-x86_clang-r416183b.git toolchain/clang-r416183b
           test -x toolchain/clang-r416183b/bin/clang
           test -x toolchain/clang-r416183b/bin/ld.lld
           echo "$GITHUB_WORKSPACE/toolchain/clang-r416183b/bin" >> "$GITHUB_PATH"
