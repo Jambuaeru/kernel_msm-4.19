@@ -115,7 +115,7 @@ jobs:
               touch "$d/Makefile"
             fi
           done
-          for d in $(grep -oE '[a-zA-Z0-9_.-]+/' arch/arm64/boot/dts/Makefile | tr -d '/'); do
+          for d in xiaomi-msm8937 xiaomi-sdm439 xiaomi-sdm660 xiaomi-sm6150 xiaomi-sm8150 xiaomi-sm8250 qcom; do
             if [ ! -f "arch/arm64/boot/dts/$d/Makefile" ]; then
               mkdir -p "arch/arm64/boot/dts/$d"
               touch "arch/arm64/boot/dts/$d/Makefile"
