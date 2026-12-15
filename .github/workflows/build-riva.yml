@@ -109,7 +109,7 @@ jobs:
               touch "$f"
             fi
           done
-          for d in techpack/camera-legacy techpack/camera-legacy-m techpack/display techpack/data techpack/audio techpack/camera techpack/camera-bengal techpack/xiaomi-msm8937 drivers/staging/prima; do
+          for d in $(grep -oE 'techpack/[a-zA-Z0-9_.-]+' techpack/Makefile | sort -u) drivers/staging/prima; do
             if [ ! -f "$d/Makefile" ]; then
               mkdir -p "$d"
               touch "$d/Makefile"
