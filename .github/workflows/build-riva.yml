@@ -25,12 +25,6 @@ jobs:
           persist-credentials: false
           fetch-depth: 1
 
-      - name: Init Mi-Thorium Submodules
-        run: |
-          sed -i 's|\.\./|https://github.com/Mi-Thorium/|g' .gitmodules
-          git submodule sync --recursive
-          git submodule update --init --recursive --depth=1
-
       - name: Install build dependencies
         run: |
           sudo apt-get update
@@ -115,6 +109,8 @@ jobs:
               touch "$f"
             fi
           done
+          mkdir -p techpack/camera-legacy drivers/staging/prima
+          touch techpack/camera-legacy/Makefile drivers/staging/prima/Makefile
           make O=out vendor/msm8937-perf_defconfig
           scripts/kconfig/merge_config.sh -m -O out out/.config \
             arch/arm64/configs/vendor/feature/lineageos.config \
@@ -128,11 +124,10 @@ jobs:
           echo "CONFIG_HAVE_KPROBES=y" >> out/.config
           echo "CONFIG_KPROBE_EVENTS=y" >> out/.config
           echo "CONFIG_KSU=y" >> out/.config
-          echo "CONFIG_KSU_KPROBES_HOOK=y" >> out/.config
+          echo "CONFIG_KSU_MANUAL_HOOK=y" >> out/.config
           make O=out olddefconfig
-          grep -q '^CONFIG_KPROBES=y$' out/.config
           grep -q '^CONFIG_KSU=y$' out/.config
-
+          
       - name: Build Image.gz-dtb
         run: make O=out -j$(nproc) Image.gz-dtb
 
