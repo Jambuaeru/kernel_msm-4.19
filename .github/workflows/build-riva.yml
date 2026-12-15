@@ -109,14 +109,12 @@ jobs:
               touch "$f"
             fi
           done
-          for d in $(grep -oE '[a-zA-Z0-9_.-]+/' techpack/Makefile | tr -d '/'); do
-            if [ ! -f "techpack/$d/Makefile" ]; then
-              mkdir -p "techpack/$d"
-              touch "techpack/$d/Makefile"
+          for d in techpack/camera-legacy techpack/camera-legacy-m techpack/display techpack/data techpack/audio techpack/camera techpack/camera-bengal drivers/staging/prima; do
+            if [ ! -f "$d/Makefile" ]; then
+              mkdir -p "$d"
+              touch "$d/Makefile"
             fi
           done
-          mkdir -p drivers/staging/prima
-          touch drivers/staging/prima/Makefile
           make O=out vendor/msm8937-perf_defconfig
           scripts/kconfig/merge_config.sh -m -O out out/.config \
             arch/arm64/configs/vendor/feature/lineageos.config \
