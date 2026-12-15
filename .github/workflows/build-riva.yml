@@ -39,11 +39,8 @@ jobs:
           sudo ln -sf /usr/bin/llvm-objdump-12 /usr/local/bin/llvm-objdump
           sudo ln -sf /usr/bin/llvm-strip-12 /usr/local/bin/llvm-strip
 
-      - name: Setup Prima WLAN & KernelSU-Next
+      - name: Setup KernelSU-Next
         run: |
-          if [ ! -f drivers/staging/prima/Kconfig ]; then
-            git clone --depth=1 -b mithorium/a13/master https://github.com/Mi-Thorium/android_vendor_qcom_opensource_wlan_prima.git drivers/staging/prima
-          fi
           curl -LSs "https://raw.githubusercontent.com/KernelSU-Next/KernelSU-Next/next/kernel/setup.sh" | bash -s v3.4.0-legacy
 
       - name: Configure Riva
@@ -51,6 +48,7 @@ jobs:
           make O=out vendor/msm8937-perf_defconfig
           scripts/kconfig/merge_config.sh -m -O out out/.config \
             arch/arm64/configs/vendor/feature/lineageos.config \
+            arch/arm64/configs/vendor/feature/no-wlan-driver.config \
             arch/arm64/configs/vendor/feature/wireguard.config \
             arch/arm64/configs/vendor/xiaomi/msm8937/common.config \
             arch/arm64/configs/vendor/xiaomi/msm8937/mi8937.config \
