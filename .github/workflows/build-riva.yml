@@ -45,6 +45,7 @@ jobs:
 
       - name: Configure Riva
         run: |
+          sed -i '/drivers\/staging\/prima\/Kconfig/d' drivers/staging/Kconfig
           make O=out vendor/msm8937-perf_defconfig
           scripts/kconfig/merge_config.sh -m -O out out/.config \
             arch/arm64/configs/vendor/feature/lineageos.config \
