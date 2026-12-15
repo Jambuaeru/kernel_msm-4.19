@@ -85,7 +85,13 @@ jobs:
           patch("fs/devpts/inode.c",
                 "if (dentry->d_sb->s_magic != DEVPTS_SUPER_MAGIC)",
                 "#ifdef CONFIG_KSU\n\tksu_handle_devpts(dentry->d_inode);\n#endif",
-                "#ifdef CONFIG_KSU\nextern int ksu_handle_devpts(struct inode*);\n#endif")
+                "")
+          with open("fs/devpts/inode.c", "r") as f:
+              s = f.read()
+          s = s.replace("void *devpts_get_priv(struct dentry *dentry)", "#ifdef CONFIG_KSU\nextern int ksu_handle_devpts(struct inode*);\n#endif\nvoid *devpts_get_priv(struct dentry *dentry)", 1)
+          with open("fs/devpts/inode.c", "w") as f:
+              f.write(s)
+          
           EOF
 
       - name: Configure Riva
