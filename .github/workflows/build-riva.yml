@@ -43,55 +43,54 @@ jobs:
 
       - name: Setup KernelSU-Next
         run: |
+          set -e
           curl -LSs "https://raw.githubusercontent.com/KernelSU-Next/KernelSU-Next/next/kernel/setup.sh" | bash -s v3.4.0-legacy
           python3 - << 'EOF'
-          def patch_fn(path, fn_sig, header, anchor, code):
+          import re
+
+          def patch_after_includes(path, header, anchor, code):
               with open(path, "r") as f:
                   s = f.read()
               if code.strip() in s:
                   return
-              assert fn_sig in s, f"Function {fn_sig} not found in {path}"
               assert anchor in s, f"Anchor not found in {path}"
-              s = s.replace(fn_sig, header + "\n" + fn_sig, 1)
+              m = list(re.finditer(r'^#include\s+[<"].*[>"]\s*$', s, re.M))
+              assert m, f"No #include found in {path}"
+              pos = m[-1].end()
+              s = s[:pos] + "\n" + header + s[pos:]
               s = s.replace(anchor, anchor + "\n" + code, 1)
               with open(path, "w") as f:
                   f.write(s)
 
-          patch_fn("fs/exec.c",
-                   "static int do_execveat_common(",
-                   "#ifdef CONFIG_KSU\nextern bool ksu_execveat_hook __read_mostly;\nextern int ksu_handle_execveat(int *fd, struct filename **filename_ptr, void *argv, void *envp, int *flags);\nextern int ksu_handle_execveat_sucompat(int *fd, struct filename **filename_ptr, void *argv, void *envp, int *flags);\n#endif",
-                   "if (IS_ERR(filename))\n\t\treturn PTR_ERR(filename);",
-                   "#ifdef CONFIG_KSU\n\tif (unlikely(ksu_execveat_hook))\n\t\tksu_handle_execveat(&fd, &filename, &argv, &envp, &flags);\n\telse\n\t\tksu_handle_execveat_sucompat(&fd, &filename, &argv, &envp, &flags);\n#endif")
+          patch_after_includes("fs/exec.c",
+              "#ifdef CONFIG_KSU\nextern bool ksu_execveat_hook __read_mostly;\nextern int ksu_handle_execveat(int *fd, struct filename **filename_ptr, void *argv, void *envp, int *flags);\nextern int ksu_handle_execveat_sucompat(int *fd, struct filename **filename_ptr, void *argv, void *envp, int *flags);\n#endif",
+              "if (IS_ERR(filename))\n\t\treturn PTR_ERR(filename);",
+              "#ifdef CONFIG_KSU\n\tif (unlikely(ksu_execveat_hook))\n\t\tksu_handle_execveat(&fd, &filename, &argv, &envp, &flags);\n\telse\n\t\tksu_handle_execveat_sucompat(&fd, &filename, &argv, &envp, &flags);\n#endif")
 
-          patch_fn("fs/open.c",
-                   "long do_faccessat(",
-                   "#ifdef CONFIG_KSU\nextern int ksu_handle_faccessat(int *dfd, const char __user **filename_user, int *mode, int *flags);\n#endif",
-                   "if (mode & ~S_IRWXO)",
-                   "#ifdef CONFIG_KSU\n\tksu_handle_faccessat(&dfd, &filename, &mode, NULL);\n#endif")
+          patch_after_includes("fs/open.c",
+              "#ifdef CONFIG_KSU\nextern int ksu_handle_faccessat(int *dfd, const char __user **filename_user, int *mode, int *flags);\n#endif",
+              "if (mode & ~S_IRWXO)",
+              "#ifdef CONFIG_KSU\n\tksu_handle_faccessat(&dfd, &filename, &mode, NULL);\n#endif")
 
-          patch_fn("fs/read_write.c",
-                   "ssize_t vfs_read(",
-                   "#ifdef CONFIG_KSU\nextern bool ksu_vfs_read_hook __read_mostly;\nextern int ksu_handle_vfs_read(struct file **file_ptr, char __user **buf_ptr, size_t *count_ptr, loff_t **pos);\n#endif",
-                   "if (!(file->f_mode & FMODE_READ))",
-                   "#ifdef CONFIG_KSU\n\tif (unlikely(ksu_vfs_read_hook))\n\t\tksu_handle_vfs_read(&file, &buf, &count, &pos);\n#endif")
+          patch_after_includes("fs/read_write.c",
+              "#ifdef CONFIG_KSU\nextern bool ksu_vfs_read_hook __read_mostly;\nextern int ksu_handle_vfs_read(struct file **file_ptr, char __user **buf_ptr, size_t *count_ptr, loff_t **pos);\n#endif",
+              "if (!(file->f_mode & FMODE_READ))",
+              "#ifdef CONFIG_KSU\n\tif (unlikely(ksu_vfs_read_hook))\n\t\tksu_handle_vfs_read(&file, &buf, &count, &pos);\n#endif")
 
-          patch_fn("fs/stat.c",
-                   "int vfs_statx(",
-                   "#ifdef CONFIG_KSU\nextern int ksu_handle_stat(int *dfd, const char __user **filename_user, int *flags);\n#endif",
-                   "AT_EMPTY_PATH | KSTAT_QUERY_FLAGS)) != 0)\n\t\treturn -EINVAL;",
-                   "#ifdef CONFIG_KSU\n\tksu_handle_stat(&dfd, &filename, &flags);\n#endif")
+          patch_after_includes("fs/stat.c",
+              "#ifdef CONFIG_KSU\nextern int ksu_handle_stat(int *dfd, const char __user **filename_user, int *flags);\n#endif",
+              "unsigned int lookup_flags = LOOKUP_FOLLOW | LOOKUP_AUTOMOUNT;",
+              "#ifdef CONFIG_KSU\n\tksu_handle_stat(&dfd, &filename, &flags);\n#endif")
 
-          patch_fn("drivers/input/input.c",
-                   "static void input_handle_event(",
-                   "#ifdef CONFIG_KSU\nextern bool ksu_input_hook __read_mostly;\nextern int ksu_handle_input_handle_event(unsigned int *type, unsigned int *code, int *value);\n#endif",
-                   "if (is_event_supported(type, dev->evbit, EV_MAX)) {",
-                   "#ifdef CONFIG_KSU\n\tif (unlikely(ksu_input_hook))\n\t\tksu_handle_input_handle_event(&type, &code, &value);\n#endif")
+          patch_after_includes("drivers/input/input.c",
+              "#ifdef CONFIG_KSU\nextern bool ksu_input_hook __read_mostly;\nextern int ksu_handle_input_handle_event(unsigned int *type, unsigned int *code, int *value);\n#endif",
+              "if (is_event_supported(type, dev->evbit, EV_MAX)) {",
+              "#ifdef CONFIG_KSU\n\tif (unlikely(ksu_input_hook))\n\t\tksu_handle_input_handle_event(&type, &code, &value);\n#endif")
 
-          patch_fn("fs/devpts/inode.c",
-                   "void *devpts_get_priv(",
-                   "#ifdef CONFIG_KSU\nextern int ksu_handle_devpts(struct inode*);\n#endif",
-                   "if (dentry->d_sb->s_magic != DEVPTS_SUPER_MAGIC)",
-                   "#ifdef CONFIG_KSU\n\tksu_handle_devpts(dentry->d_inode);\n#endif")
+          patch_after_includes("fs/devpts/inode.c",
+              "#ifdef CONFIG_KSU\nextern int ksu_handle_devpts(struct inode*);\n#endif",
+              "if (dentry->d_sb->s_magic != DEVPTS_SUPER_MAGIC)",
+              "#ifdef CONFIG_KSU\n\tksu_handle_devpts(dentry->d_inode);\n#endif")
           EOF
 
       - name: Configure Riva
