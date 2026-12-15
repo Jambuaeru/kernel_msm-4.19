@@ -1,0 +1,83 @@
+name: Build Riva kernel
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    env:
+      ARCH: arm64
+      CC: clang
+      LD: ld.lld
+      LLVM: "1"
+      LLVM_IAS: "1"
+      CROSS_COMPILE: aarch64-linux-gnu-
+      CROSS_COMPILE_ARM32: arm-linux-gnueabi-
+    steps:
+      - name: Check out source and submodules
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            bc bison build-essential cpio device-tree-compiler flex \
+            gcc-aarch64-linux-gnu gcc-arm-linux-gnueabi libelf-dev \
+            libssl-dev python3
+
+      - name: Download Clang r416183b
+        run: |
+          mkdir -p toolchain/clang-r416183b
+          curl -fL --retry 5 --retry-all-errors --retry-delay 3 \
+            'https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/refs/heads/master/clang-r416183b.tar.gz' \
+            --output /tmp/clang-r416183b.tar.gz
+          tar -xzf /tmp/clang-r416183b.tar.gz -C toolchain/clang-r416183b
+          test -x toolchain/clang-r416183b/bin/clang
+          test -x toolchain/clang-r416183b/bin/ld.lld
+          echo "$GITHUB_WORKSPACE/toolchain/clang-r416183b/bin" >> "$GITHUB_PATH"
+
+      - name: Setup Prima WLAN & KernelSU-Next
+        run: |
+          if [ ! -f drivers/staging/prima/Kconfig ]; then
+            git clone --depth=1 -b mithorium/a13/master https://github.com/Mi-Thorium/android_vendor_qcom_opensource_wlan_prima.git drivers/staging/prima
+          fi
+          curl -LSs "https://raw.githubusercontent.com/KernelSU-Next/KernelSU-Next/next/kernel/setup.sh" | bash -s v3.4.0-legacy
+
+      - name: Configure Riva
+        run: |
+          make O=out vendor/msm8937-perf_defconfig
+          scripts/kconfig/merge_config.sh -m -O out out/.config \
+            arch/arm64/configs/vendor/feature/lineageos.config \
+            arch/arm64/configs/vendor/feature/wireguard.config \
+            arch/arm64/configs/vendor/xiaomi/msm8937/common.config \
+            arch/arm64/configs/vendor/xiaomi/msm8937/mi8937.config \
+            arch/arm64/configs/vendor/xiaomi/msm8937/mi8937_exclude_mi8917.config \
+            arch/arm64/configs/vendor/xiaomi/msm8937/riva.config
+          echo "CONFIG_KPROBES=y" >> out/.config
+          echo "CONFIG_HAVE_KPROBES=y" >> out/.config
+          echo "CONFIG_KPROBE_EVENTS=y" >> out/.config
+          echo "CONFIG_KSU=y" >> out/.config
+          echo "CONFIG_KSU_KPROBES_HOOK=y" >> out/.config
+          make O=out olddefconfig
+          grep -q '^CONFIG_KPROBES=y$' out/.config
+          grep -q '^CONFIG_KSU=y$' out/.config
+
+      - name: Build Image.gz-dtb
+        run: make O=out -j$(nproc) Image.gz-dtb
+
+      - name: Verify kernel image
+        run: test -s out/arch/arm64/boot/Image.gz-dtb
+
+      - name: Upload kernel image
+        uses: actions/upload-artifact@v4
+        with:
+          name: riva-Image.gz-dtb
+          path: out/arch/arm64/boot/Image.gz-dtb
+          if-no-files-found: error
