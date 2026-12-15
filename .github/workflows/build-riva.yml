@@ -22,7 +22,9 @@ jobs:
       - name: Check out source and submodules
         uses: actions/checkout@v4
         with:
+          persist-credentials: false
           submodules: recursive
+          fetch-depth: 1
 
       - name: Install build dependencies
         run: |
@@ -45,11 +47,9 @@ jobs:
 
       - name: Configure Riva
         run: |
-          sed -i '/drivers\/staging\/prima\/Kconfig/d' drivers/staging/Kconfig
           make O=out vendor/msm8937-perf_defconfig
           scripts/kconfig/merge_config.sh -m -O out out/.config \
             arch/arm64/configs/vendor/feature/lineageos.config \
-            arch/arm64/configs/vendor/feature/no-wlan-driver.config \
             arch/arm64/configs/vendor/feature/wireguard.config \
             arch/arm64/configs/vendor/xiaomi/msm8937/common.config \
             arch/arm64/configs/vendor/xiaomi/msm8937/mi8937.config \
