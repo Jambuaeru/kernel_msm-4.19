@@ -8,12 +8,12 @@ permissions:
 
 jobs:
   build:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-22.04
     timeout-minutes: 360
     env:
       ARCH: arm64
-      CC: clang
-      LD: ld.lld
+      CC: clang-12
+      LD: ld.lld-12
       LLVM: "1"
       LLVM_IAS: "1"
       CROSS_COMPILE: aarch64-linux-gnu-
@@ -28,17 +28,16 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            bc bison build-essential cpio device-tree-compiler flex \
-            gcc-aarch64-linux-gnu gcc-arm-linux-gnueabi libelf-dev \
-            libssl-dev python3
-
-      - name: Download Clang r416183b
-        run: |
-          mkdir -p toolchain/clang-r416183b
-          git clone --depth=1 https://gitlab.com/crdroidandroid/android_prebuilts_clang_host_linux-x86_clang-r416183b.git toolchain/clang-r416183b
-          test -x toolchain/clang-r416183b/bin/clang
-          test -x toolchain/clang-r416183b/bin/ld.lld
-          echo "$GITHUB_WORKSPACE/toolchain/clang-r416183b/bin" >> "$GITHUB_PATH"
+            bc bison build-essential clang-12 lld-12 llvm-12 cpio \
+            device-tree-compiler flex gcc-aarch64-linux-gnu \
+            gcc-arm-linux-gnueabi libelf-dev libssl-dev python3
+          sudo ln -sf /usr/bin/clang-12 /usr/local/bin/clang
+          sudo ln -sf /usr/bin/ld.lld-12 /usr/local/bin/ld.lld
+          sudo ln -sf /usr/bin/llvm-ar-12 /usr/local/bin/llvm-ar
+          sudo ln -sf /usr/bin/llvm-nm-12 /usr/local/bin/llvm-nm
+          sudo ln -sf /usr/bin/llvm-objcopy-12 /usr/local/bin/llvm-objcopy
+          sudo ln -sf /usr/bin/llvm-objdump-12 /usr/local/bin/llvm-objdump
+          sudo ln -sf /usr/bin/llvm-strip-12 /usr/local/bin/llvm-strip
 
       - name: Setup Prima WLAN & KernelSU-Next
         run: |
