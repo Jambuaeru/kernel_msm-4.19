@@ -115,6 +115,12 @@ jobs:
               touch "$d/Makefile"
             fi
           done
+          for d in $(grep -oE '[a-zA-Z0-9_.-]+/' arch/arm64/boot/dts/Makefile | tr -d '/'); do
+            if [ ! -f "arch/arm64/boot/dts/$d/Makefile" ]; then
+              mkdir -p "arch/arm64/boot/dts/$d"
+              touch "arch/arm64/boot/dts/$d/Makefile"
+            fi
+          done
           make O=out vendor/msm8937-perf_defconfig
           scripts/kconfig/merge_config.sh -m -O out out/.config \
             arch/arm64/configs/vendor/feature/lineageos.config \
